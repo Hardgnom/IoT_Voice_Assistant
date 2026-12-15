@@ -1,0 +1,9 @@
+.venv/
+.cache/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+.idea/workspace.xml
+.idea/usage.statistics.xml
+.idea/shelf/

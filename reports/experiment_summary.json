@@ -1,0 +1,110 @@
+{
+  "ldp_causal_tradeoff": [
+    {
+      "epsilon": 0.5,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "shd": 16,
+      "ate_heater_temp": 1.122,
+      "ate_window_co2": -14.838,
+      "ate_norm_mae": 1.1831
+    },
+    {
+      "epsilon": 1.0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "shd": 17,
+      "ate_heater_temp": -0.032,
+      "ate_window_co2": -88.781,
+      "ate_norm_mae": 1.3904
+    },
+    {
+      "epsilon": 2.0,
+      "precision": 0.6667,
+      "recall": 0.1333,
+      "f1": 0.2222,
+      "shd": 14,
+      "ate_heater_temp": -1.051,
+      "ate_window_co2": 23.939,
+      "ate_norm_mae": 2.4635
+    },
+    {
+      "epsilon": 5.0,
+      "precision": 0.2857,
+      "recall": 0.1333,
+      "f1": 0.1818,
+      "shd": 18,
+      "ate_heater_temp": 0.199,
+      "ate_window_co2": -14.887,
+      "ate_norm_mae": 1.6444
+    },
+    {
+      "epsilon": 10.0,
+      "precision": 0.4286,
+      "recall": 0.4,
+      "f1": 0.4138,
+      "shd": 25,
+      "ate_heater_temp": 0.005,
+      "ate_window_co2": -20.969,
+      "ate_norm_mae": 1.711
+    },
+    {
+      "epsilon": "inf",
+      "precision": 0.7333,
+      "recall": 0.7333,
+      "f1": 0.7333,
+      "shd": 14,
+      "ate_heater_temp": 2.205,
+      "ate_window_co2": -143.162,
+      "ate_norm_mae": 0.0
+    }
+  ],
+  "dpsgd_nlu_tradeoff": [
+    {
+      "epsilon": 1.5,
+      "achieved_epsilon": 1.4973,
+      "accuracy": 0.3463,
+      "macro_f1": 0.2346
+    },
+    {
+      "epsilon": 3.0,
+      "achieved_epsilon": 2.9952,
+      "accuracy": 0.5368,
+      "macro_f1": 0.3915
+    },
+    {
+      "epsilon": 6.0,
+      "achieved_epsilon": 5.9984,
+      "accuracy": 0.6537,
+      "macro_f1": 0.5311
+    },
+    {
+      "epsilon": 10.0,
+      "achieved_epsilon": 9.9952,
+      "accuracy": 0.7532,
+      "macro_f1": 0.6655
+    },
+    {
+      "epsilon": "inf",
+      "achieved_epsilon": "inf",
+      "accuracy": 1.0,
+      "macro_f1": 1.0
+    }
+  ],
+  "neuro_symbolic_safety": {
+    "total_scenarios": 12,
+    "raw_neural_violations": 7,
+    "neuro_symbolic_violations": 0,
+    "repaired_plans": 7,
+    "raw_safe_rate_pct": 41.7,
+    "neuro_symbolic_safe_rate_pct": 100.0
+  },
+  "causal_dag_baseline": {
+    "precision": 0.7333,
+    "recall": 0.7333,
+    "f1": 0.7333,
+    "shd": 14
+  }
+}

@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Голосовой помощник для IoT — Нейро-символика, Каузальный вывод и DP</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-alt: #0b1220;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --red: #ef4444;
+      --amber: #f59e0b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    header {
+      padding: 16px 24px;
+      border-bottom: 1px solid var(--border);
+      background: #0b1220;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    header h1 { margin: 0; font-size: 1.15rem; }
+    header .sub { color: var(--muted); font-size: 0.85rem; }
+    .container {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 20px;
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 20px;
+    }
+    @media (max-width: 980px) { .container { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .card h2 {
+      margin: 0 0 12px;
+      font-size: 1rem;
+      color: var(--accent);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .metric {
+      background: var(--card-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+    .metric .label { font-size: 0.75rem; color: var(--muted); }
+    .metric .val { font-size: 1.05rem; font-weight: 600; }
+    .toggle-btn {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--card-alt);
+      color: var(--text);
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+    .toggle-btn.on { border-color: var(--green); background: rgba(34, 197, 94, 0.12); }
+    .toggle-btn.danger.on { border-color: var(--red); background: rgba(239, 68, 68, 0.18); }
+    .btn {
+      border: 1px solid var(--border);
+      background: #2563eb;
+      color: #fff;
+      padding: 8px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.86rem;
+    }
+    .btn.secondary { background: var(--card-alt); color: var(--text); }
+    .btn.record { background: #dc2626; }
+    .btn.record.recording { animation: pulse 1s infinite; }
+    @keyframes pulse { 0%,100%{ opacity:1; } 50%{ opacity:0.6; } }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    input[type="text"], input[type="range"] {
+      background: var(--card-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 12px;
+      font-size: 0.9rem;
+    }
+    input[type="text"] { flex: 1; min-width: 200px; }
+    .pill {
+      font-size: 0.78rem;
+      padding: 4px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--card-alt);
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .pill:hover { color: var(--text); border-color: var(--accent); }
+    .trace-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 12px;
+      margin-top: 14px;
+    }
+    .trace-box {
+      background: var(--card-alt);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 0.84rem;
+    }
+    .trace-box h3 {
+      margin: 0 0 8px;
+      font-size: 0.85rem;
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 0.76rem;
+      font-weight: 700;
+    }
+    .badge.ok { background: rgba(34, 197, 94, 0.2); color: #4ade80; }
+    .badge.warn { background: rgba(245, 158, 11, 0.2); color: #fbbf24; }
+    .badge.err { background: rgba(239, 68, 68, 0.2); color: #f87171; }
+    .reply-banner {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: rgba(56, 189, 248, 0.1);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+    .figures-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+      gap: 14px;
+      margin-top: 14px;
+    }
+    .figures-grid img {
+      width: 100%;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #fff;
+    }
+    .full-width { max-width: 1380px; margin: 0 auto 24px; padding: 0 20px; }
+    ul { margin: 4px 0 0 18px; padding: 0; }
+    code { word-break: break-word; overflow-wrap: anywhere; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Голосовой помощник для IoT</h1>
+      <div class="sub">Нейро-символическое моделирование • Каузальный вывод (DoWhy / PC) • Дифференциальная приватность (LDP + Opacus DP-SGD)</div>
+    </div>
+    <div class="row">
+      <select id="ttsVoiceSelect" class="pill" style="background:var(--card-alt);color:var(--text);">
+        <option value="dmitri">Голос: Дмитрий (мужской, Piper)</option>
+        <option value="denis">Голос: Денис (мужской, Piper)</option>
+        <option value="ruslan">Голос: Руслан (мужской, Piper)</option>
+        <option value="irina">Голос: Ирина (женский, Piper)</option>
+      </select>
+      <label class="pill" style="display:flex;align-items:center;gap:6px;">
+        <input type="checkbox" id="dpNluToggle" />
+        <span>NLU с Opacus DP-SGD</span>
+      </label>
+      <button class="btn secondary" onclick="resetHome()">Сброс дома</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <!-- Левая панель: Симулятор IoT -->
+    <div class="card">
+      <h2>Состояние умного дома (IoT)</h2>
+      <div class="grid-2" id="sensorsGrid"></div>
+
+      <h2 style="margin-top:16px;">Актуаторы и тревоги</h2>
+      <div class="grid-2" id="actuatorsGrid"></div>
+
+      <h2 style="margin-top:16px;">Сценарии для проверки Z3 и DoWhy</h2>
+      <div class="row">
+        <button class="pill" onclick="applyScenario({window_open:1, heater:0, temp_c:17.5, presence:1})">Окно открыто + холодно</button>
+        <button class="pill" onclick="applyScenario({smoke_alarm:1, door_locked:0, presence:1})">Датчик дыма</button>
+        <button class="pill" onclick="applyScenario({water_leak:1, valve_water:1, presence:1})">Протечка воды</button>
+        <button class="pill" onclick="applyScenario({co2_ppm:1250, window_open:0, presence:1})">Духота (CO2)</button>
+        <button class="pill" onclick="applyScenario({presence:0, heater:0, ac:0, light_living:0})">Никого нет дома</button>
+      </div>
+    </div>
+
+    <!-- Правая панель: Голосовая/текстовая консоль и трассировка -->
+    <div class="card">
+      <h2>Управление и трассировка рассуждений</h2>
+
+      <div class="row" style="margin-bottom:10px;">
+        <input type="text" id="cmdInput" placeholder="Введите команду (например: включи обогреватель)" />
+        <button class="btn" onclick="sendTextCommand()">Отправить</button>
+        <button class="btn record" id="micBtn" onclick="toggleMic()">Микрофон</button>
+        <button class="btn secondary" id="wakeBtn" onclick="toggleWakeListen()">Всегда слушать</button>
+        <label class="btn secondary" style="cursor:pointer;">
+          WAV/Audio
+          <input type="file" id="audioUpload" accept="audio/*" style="display:none" onchange="uploadAudio(this)" />
+        </label>
+      </div>
+
+      <div class="row" style="margin-bottom:10px;font-size:0.82rem;color:var(--muted);">
+        <span>Триггер-слова:</span>
+        <input type="text" id="wakeWordsInput" value="игорь, ассистент, дом, помощник"
+               style="min-width:190px;max-width:260px;padding:4px 8px;font-size:0.82rem;" />
+        <div style="width:90px;height:8px;background:var(--card-alt);border:1px solid var(--border);border-radius:4px;overflow:hidden;">
+          <div id="vadMeter" style="height:100%;width:0%;background:var(--green);transition:width 0.08s;"></div>
+        </div>
+        <span id="wakeStatus">Фоновое прослушивание выкл.</span>
+      </div>
+
+      <div class="row" style="margin-bottom:12px;">
+        <span style="font-size:0.84rem;color:var(--muted);">Бюджет приватности ε: <strong id="epsVal">2.0</strong></span>
+        <input type="range" id="epsSlider" min="0.5" max="10" step="0.5" value="2.0"
+               oninput="document.getElementById('epsVal').textContent=this.value" style="width:160px;padding:0;" />
+        <span style="font-size:0.8rem;color:var(--muted);" id="budgetSpent">Потрачено ε: 0</span>
+      </div>
+
+      <div class="row" style="margin-bottom:10px;">
+        <span class="pill" onclick="quickCmd('включи обогреватель')">включи обогреватель</span>
+        <span class="pill" onclick="quickCmd('включи кондиционер')">включи кондиционер</span>
+        <span class="pill" onclick="quickCmd('открой окно')">открой окно</span>
+        <span class="pill" onclick="quickCmd('закрой дверь на замок')">закрой дверь на замок</span>
+        <span class="pill" onclick="quickCmd('я ухожу из дома')">я ухожу из дома</span>
+        <span class="pill" onclick="quickCmd('я вернулся домой')">я вернулся домой</span>
+        <span class="pill" onclick="quickCmd('почему душно и что происходит в доме')">диагностика дома</span>
+      </div>
+
+      <div class="reply-banner" id="replyBox">
+        <strong>Ответ помощника:</strong> ожидаю команду...
+        <div style="margin-top:8px;display:none;" id="audioWrap">
+          <audio id="ttsPlayer" controls></audio>
+        </div>
+      </div>
+
+      <div class="trace-grid" id="traceGrid">
+        <div class="trace-box">
+          <h3>1. Нейронный NLU (PyTorch)</h3>
+          <div id="nluTrace">—</div>
+        </div>
+        <div class="trace-box">
+          <h3>2. Дифференциальная приватность</h3>
+          <div id="dpTrace">—</div>
+        </div>
+        <div class="trace-box">
+          <h3>3. Каузальный вывод (DoWhy)</h3>
+          <div id="causalTrace">—</div>
+        </div>
+        <div class="trace-box">
+          <h3>4. Символьный слой (RDF + Z3)</h3>
+          <div id="symbolicTrace">—</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Нижний блок: эксперименты для курсовой -->
+  <div class="full-width">
+    <div class="card">
+      <h2>
+        <span>Эксперименты и графики для отчёта по курсовой</span>
+        <button class="btn" id="expBtn" onclick="runExperiments()">Запустить эксперименты и обновить графики</button>
+      </h2>
+      <div id="expStatus" style="font-size:0.86rem;color:var(--muted);">Нажмите кнопку, чтобы рассчитать метрики (LDP vs. Causal, Opacus DP-SGD, Z3 Safety) и построить графики.</div>
+      <div class="figures-grid" id="figuresGrid"></div>
+    </div>
+  </div>
+
+  <script>
+    const SENSOR_LABELS = {
+      temp_c: ["Температура", "°C"],
+      outdoor_temp_c: ["На улице", "°C"],
+      co2_ppm: ["CO₂", "ppm"],
+      humidity_pct: ["Влажность", "%"],
+      power_kw: ["Мощность", "кВт"],
+    };
+    const ACTUATOR_LABELS = {
+      presence: ["Присутствие дома", false],
+      heater: ["Обогреватель", false],
+      ac: ["Кондиционер", false],
+      window_open: ["Окно открыто", false],
+      humidifier: ["Увлажнитель", false],
+      light_living: ["Свет в гостиной", false],
+      door_locked: ["Замок закрыт", false],
+      valve_water: ["Кран воды открыт", false],
+      smoke_alarm: ["Датчик дыма", true],
+      water_leak: ["Датчик протечки", true],
+    };
+
+    let currentState = {};
+    let mediaRecorder = null;
+    let audioChunks = [];
+
+    // Состояние постоянного фонового прослушивания (Wake Word + VAD)
+    let wakeActive = false;
+    let wakeAudioCtx = null;
+    let wakeStream = null;
+    let wakeProcessor = null;
+    let wakeBusy = false;
+    let ttsPlaying = false;
+    let followupUntil = 0;
+
+    async function refreshState() {
+      const res = await fetch("/api/state");
+      const data = await res.json();
+      currentState = data.state;
+      document.getElementById("dpNluToggle").checked = data.use_dp_nlu;
+      if (data.tts_voice) document.getElementById("ttsVoiceSelect").value = data.tts_voice;
+      document.getElementById("budgetSpent").textContent = `Потрачено ε: ${data.budget_spent_total}`;
+      renderState(currentState);
+    }
+
+    function renderState(s) {
+      const sg = document.getElementById("sensorsGrid");
+      sg.innerHTML = Object.entries(SENSOR_LABELS).map(([k, [lbl, unit]]) => `
+        <div class="metric">
+          <div class="label">${lbl}</div>
+          <div class="val">${s[k]} ${unit}</div>
+        </div>
+      `).join("");
+
+      const ag = document.getElementById("actuatorsGrid");
+      ag.innerHTML = Object.entries(ACTUATOR_LABELS).map(([k, [lbl, danger]]) => {
+        const isOn = Number(s[k]) === 1;
+        return `
+          <button class="toggle-btn ${isOn ? "on" : ""} ${danger ? "danger" : ""}" onclick="toggleField('${k}', ${isOn ? 0 : 1})">
+            <span>${lbl}</span>
+            <strong>${isOn ? "ВКЛ" : "ВЫКЛ"}</strong>
+          </button>
+        `;
+      }).join("");
+    }
+
+    async function toggleField(key, val) {
+      await applyScenario({ [key]: val });
+    }
+
+    async function applyScenario(updates) {
+      const res = await fetch("/api/state", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ updates }),
+      });
+      const data = await res.json();
+      currentState = data.state;
+      renderState(currentState);
+    }
+
+    async function resetHome() {
+      const res = await fetch("/api/reset", { method: "POST" });
+      const data = await res.json();
+      currentState = data.state;
+      renderState(currentState);
+    }
+
+    document.getElementById("dpNluToggle").addEventListener("change", async (e) => {
+      await fetch("/api/mode", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ use_dp_nlu: e.target.checked }),
+      });
+    });
+
+    document.getElementById("ttsVoiceSelect").addEventListener("change", async (e) => {
+      await fetch("/api/mode", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tts_voice: e.target.value }),
+      });
+    });
+
+    function quickCmd(text) {
+      document.getElementById("cmdInput").value = text;
+      sendTextCommand();
+    }
+
+    async function sendTextCommand() {
+      const text = document.getElementById("cmdInput").value.trim();
+      if (!text) return;
+      const epsilon = parseFloat(document.getElementById("epsSlider").value);
+      const res = await fetch("/api/command", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text, epsilon }),
+      });
+      const data = await res.json();
+      renderResponse(data);
+    }
+
+    async function uploadAudio(input) {
+      if (!input.files.length) return;
+      const form = new FormData();
+      form.append("audio", input.files[0]);
+      form.append("epsilon", document.getElementById("epsSlider").value);
+      document.getElementById("replyBox").innerHTML = "<strong>Распознаю речь (Faster-Whisper)...</strong>";
+      const res = await fetch("/api/voice", { method: "POST", body: form });
+      const data = await res.json();
+      document.getElementById("cmdInput").value = data.input_text;
+      renderResponse(data);
+      input.value = "";
+    }
+
+    async function toggleMic() {
+      const btn = document.getElementById("micBtn");
+      if (mediaRecorder && mediaRecorder.state === "recording") {
+        mediaRecorder.stop();
+        btn.classList.remove("recording");
+        btn.textContent = "Микрофон";
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        audioChunks = [];
+        mediaRecorder = new MediaRecorder(stream);
+        mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) audioChunks.push(e.data); };
+        mediaRecorder.onstop = async () => {
+          stream.getTracks().forEach(t => t.stop());
+          const blob = new Blob(audioChunks, { type: "audio/webm" });
+          const form = new FormData();
+          form.append("audio", blob, "mic.webm");
+          form.append("epsilon", document.getElementById("epsSlider").value);
+          document.getElementById("replyBox").innerHTML = "<strong>Распознаю речь (Faster-Whisper)...</strong>";
+          const res = await fetch("/api/voice", { method: "POST", body: form });
+          const data = await res.json();
+          document.getElementById("cmdInput").value = data.input_text;
+          renderResponse(data);
+        };
+        mediaRecorder.start();
+        btn.classList.add("recording");
+        btn.textContent = "Стоп запись";
+      } catch (err) {
+        alert("Нет доступа к микрофону в браузере: " + err.message);
+      }
+    }
+
+    function renderResponse(d) {
+      currentState = d.new_state;
+      renderState(currentState);
+      document.getElementById("budgetSpent").textContent = `Потрачено ε: ${d.budget_spent_total}`;
+
+      const box = document.getElementById("replyBox");
+      box.innerHTML = `<div><strong>Распознано:</strong> «${d.input_text}»</div>
+        <div style="margin-top:4px;"><strong>Ответ:</strong> ${d.reply_text}</div>
+        <div style="margin-top:8px;${d.audio_url ? "" : "display:none;"}">
+          <audio id="ttsAudioEl" controls autoplay src="${d.audio_url || ""}"></audio>
+        </div>`;
+      const aud = document.getElementById("ttsAudioEl");
+      if (aud && d.audio_url) {
+        ttsPlaying = true;
+        aud.onended = () => { ttsPlaying = false; };
+        aud.onerror = () => { ttsPlaying = false; };
+        setTimeout(() => { ttsPlaying = false; }, 12000);
+      }
+
+      document.getElementById("nluTrace").innerHTML = `
+        <div>Интент: <strong>${d.intent}</strong> (${(d.confidence * 100).toFixed(1)}%)</div>
+        <ul>${d.top_k_intents.map(([i, p]) => `<li>${i}: ${(p * 100).toFixed(1)}%</li>`).join("")}</ul>`;
+
+      const snap = d.private_state_snapshot;
+      document.getElementById("dpTrace").innerHTML = `
+        <div>Бюджет команды: <strong>ε = ${d.epsilon}</strong></div>
+        <div>Снимок с шумом LDP: T=${snap.temp_c}°C, CO₂=${snap.co2_ppm} ppm, P=${snap.power_kw} кВт</div>`;
+
+      document.getElementById("causalTrace").innerHTML = `
+        <div>${d.causal_insights.length ? d.causal_insights.join("<br/>") : "Каузальных предупреждений нет."}</div>
+        <div style="margin-top:6px;color:var(--muted);">Первопричины: ${d.root_causes.join(" ")}</div>`;
+
+      const badge = d.repaired
+        ? `<span class="badge warn">ИСПРАВЛЕНО (${d.z3_status})</span>`
+        : (d.allowed ? `<span class="badge ok">БЕЗОПАСНО (${d.z3_status})</span>` : `<span class="badge err">ЗАБЛОКИРОВАНО</span>`);
+      document.getElementById("symbolicTrace").innerHTML = `
+        <div>Статус Z3: ${badge}</div>
+        <div style="margin-top:4px;">Применено: <code>${JSON.stringify(d.applied_updates)}</code></div>
+        ${d.violated_rules.length ? `<ul>${d.violated_rules.map(r => `<li>${r}</li>`).join("")}</ul>` : ""}`;
+    }
+
+    async function loadExperiments() {
+      const res = await fetch("/api/experiments");
+      const data = await res.json();
+      renderFigures(data.figures);
+    }
+
+    async function runExperiments() {
+      const btn = document.getElementById("expBtn");
+      const st = document.getElementById("expStatus");
+      btn.disabled = true;
+      st.textContent = "Выполняю эксперименты (LDP + PC, Opacus DP-SGD, Z3 Safety)... это займёт 15–30 секунд.";
+      try {
+        const res = await fetch("/api/experiments", { method: "POST" });
+        const data = await res.json();
+        st.textContent = "Эксперименты завершены! Результаты сохранены в reports/experiment_summary.json и reports/figures/.";
+        renderFigures(data.figures);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function renderFigures(files) {
+      const grid = document.getElementById("figuresGrid");
+      if (!files || !files.length) {
+        grid.innerHTML = "";
+        return;
+      }
+      const ts = Date.now();
+      grid.innerHTML = files.map(f => `<img src="/figures/${f}?t=${ts}" alt="${f}" />`).join("");
+    }
+
+    function downsampleTo16k(float32Arr, inputSampleRate) {
+      if (inputSampleRate === 16000) return float32Arr;
+      const ratio = inputSampleRate / 16000;
+      const newLen = Math.round(float32Arr.length / ratio);
+      const out = new Float32Array(newLen);
+      for (let i = 0; i < newLen; i++) {
+        const start = Math.floor(i * ratio);
+        const end = Math.min(Math.floor((i + 1) * ratio), float32Arr.length);
+        let sum = 0;
+        for (let j = start; j < end; j++) sum += float32Arr[j];
+        out[i] = sum / Math.max(1, end - start);
+      }
+      return out;
+    }
+
+    function encodeWav16k(samples) {
+      const buf = new ArrayBuffer(44 + samples.length * 2);
+      const view = new DataView(buf);
+      const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+      writeStr(0, "RIFF");
+      view.setUint32(4, 36 + samples.length * 2, true);
+      writeStr(8, "WAVE");
+      writeStr(12, "fmt ");
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, 1, true);
+      view.setUint32(24, 16000, true);
+      view.setUint32(28, 32000, true);
+      view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true);
+      writeStr(36, "data");
+      view.setUint32(40, samples.length * 2, true);
+      let offset = 44;
+      for (let i = 0; i < samples.length; i++, offset += 2) {
+        const s = Math.max(-1, Math.min(1, samples[i]));
+        view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+      }
+      return new Blob([view], { type: "audio/wav" });
+    }
+
+    async function toggleWakeListen() {
+      const btn = document.getElementById("wakeBtn");
+      const statusEl = document.getElementById("wakeStatus");
+      if (wakeActive) {
+        wakeActive = false;
+        if (wakeProcessor) { wakeProcessor.disconnect(); wakeProcessor = null; }
+        if (wakeAudioCtx) { await wakeAudioCtx.close(); wakeAudioCtx = null; }
+        if (wakeStream) { wakeStream.getTracks().forEach(t => t.stop()); wakeStream = null; }
+        btn.classList.remove("record", "recording");
+        btn.classList.add("secondary");
+        btn.textContent = "Всегда слушать";
+        document.getElementById("vadMeter").style.width = "0%";
+        statusEl.textContent = "Фоновое прослушивание выкл.";
+        return;
+      }
+
+      try {
+        wakeStream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+        });
+        wakeAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const src = wakeAudioCtx.createMediaStreamSource(wakeStream);
+        wakeProcessor = wakeAudioCtx.createScriptProcessor(4096, 1, 1);
+
+        wakeActive = true;
+        btn.classList.remove("secondary");
+        btn.classList.add("record", "recording");
+        btn.textContent = "Слушаю (Стоп)";
+        statusEl.textContent = "Ожидание триггерного слова...";
+
+        const sr = wakeAudioCtx.sampleRate;
+        const preRollMax = 3; // ~0.25-0.45 сек до начала речи
+        let preRoll = [];
+        let speechChunks = [];
+        let speaking = false;
+        let lastVoiceAt = 0;
+        let speechStartedAt = 0;
+        const VAD_THRESHOLD = 0.016;
+
+        wakeProcessor.onaudioprocess = async (e) => {
+          if (!wakeActive) return;
+          const raw = e.inputBuffer.getChannelData(0);
+          const chunk = downsampleTo16k(new Float32Array(raw), sr);
+
+          let sq = 0;
+          for (let i = 0; i < chunk.length; i++) sq += chunk[i] * chunk[i];
+          const rms = Math.sqrt(sq / chunk.length);
+          document.getElementById("vadMeter").style.width = Math.min(100, Math.round(rms * 1400)) + "%";
+
+          if (ttsPlaying || wakeBusy) return;
+
+          const now = Date.now();
+          if (rms > VAD_THRESHOLD) {
+            if (!speaking) {
+              speaking = true;
+              speechStartedAt = now;
+              speechChunks = [...preRoll];
+              statusEl.textContent = "Запись фразы...";
+            }
+            speechChunks.push(chunk);
+            lastVoiceAt = now;
+          } else if (speaking) {
+            speechChunks.push(chunk);
+            const silentMs = now - lastVoiceAt;
+            const totalMs = now - speechStartedAt;
+            if (silentMs > 700 || totalMs > 6000) {
+              speaking = false;
+              const mergedLen = speechChunks.reduce((a, c) => a + c.length, 0);
+              const merged = new Float32Array(mergedLen);
+              let pos = 0;
+              for (const c of speechChunks) { merged.set(c, pos); pos += c.length; }
+              speechChunks = [];
+
+              if (mergedLen >= 4800) { // не короче 0.3 сек
+                await sendWakeSegment(merged);
+              } else {
+                statusEl.textContent = Date.now() < followupUntil
+                  ? "Слушаю команду..."
+                  : "Ожидание триггерного слова...";
+              }
+            }
+          } else {
+            preRoll.push(chunk);
+            if (preRoll.length > preRollMax) preRoll.shift();
+          }
+        };
+
+        const silentGain = wakeAudioCtx.createGain();
+        silentGain.gain.value = 0;
+        src.connect(wakeProcessor);
+        wakeProcessor.connect(silentGain);
+        silentGain.connect(wakeAudioCtx.destination);
+      } catch (err) {
+        alert("Не удалось включить микрофон для фонового режима: " + err.message);
+      }
+    }
+
+    async function sendWakeSegment(samples) {
+      const statusEl = document.getElementById("wakeStatus");
+      wakeBusy = true;
+      statusEl.textContent = "Распознаю...";
+      try {
+        const wavBlob = encodeWav16k(samples);
+        const form = new FormData();
+        form.append("audio", wavBlob, "wake.wav");
+        form.append("wake_words", document.getElementById("wakeWordsInput").value);
+        form.append("active_window", String(Date.now() < followupUntil));
+        form.append("epsilon", document.getElementById("epsSlider").value);
+
+        const res = await fetch("/api/wake", { method: "POST", body: form });
+        const data = await res.json();
+
+        if (!data.triggered) {
+          statusEl.textContent = data.recognized_text
+            ? `Проигнорировано (нет триггера): «${data.recognized_text}»`
+            : "Ожидание триггерного слова...";
+          return;
+        }
+
+        if (data.awaiting_followup) {
+          followupUntil = Date.now() + 8500;
+          statusEl.textContent = "Триггер сработал! Говорите команду (8 сек)...";
+          document.getElementById("replyBox").innerHTML = `<div><strong>Триггер:</strong> «${data.recognized_text}»</div>
+            <div style="margin-top:4px;"><strong>Ответ:</strong> ${data.ack_text}</div>
+            <div style="margin-top:8px;${data.audio_url ? "" : "display:none;"}">
+              <audio id="ackAudioEl" controls autoplay src="${data.audio_url || ""}"></audio>
+            </div>`;
+          const ackAud = document.getElementById("ackAudioEl");
+          if (ackAud && data.audio_url) {
+            ttsPlaying = true;
+            ackAud.onended = () => { ttsPlaying = false; };
+            ackAud.onerror = () => { ttsPlaying = false; };
+            setTimeout(() => { ttsPlaying = false; }, 5000);
+          }
+          return;
+        }
+
+        if (data.response) {
+          followupUntil = 0;
+          document.getElementById("cmdInput").value = data.command_text;
+          renderResponse(data.response);
+          statusEl.textContent = `Выполнено по триггеру («${data.recognized_text}»)`;
+        }
+      } catch (err) {
+        statusEl.textContent = "Ошибка распознавания: " + err.message;
+      } finally {
+        wakeBusy = false;
+      }
+    }
+
+    document.getElementById("cmdInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") sendTextCommand();
+    });
+
+    refreshState();
+    loadExperiments();
+  </script>
+</body>
+</html>
